@@ -37,3 +37,7 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Local tools and IDE state ###
+.codex/
+.idea/
