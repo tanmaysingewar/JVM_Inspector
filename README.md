@@ -1,9 +1,8 @@
 # JVM Inspector
 
-A local Java process inspector with a compact black-and-white terminal dashboard.
-Running a download requires JDK 25 or newer and a terminal of at least 60 columns
-by 24 rows. Building from source additionally requires Maven.
-For the full graph layout, use roughly 100–140 columns and 30–40 rows.
+JVM Inspector lets you monitor running Java applications from your terminal.
+Pick a local JVM to see live CPU and heap usage, garbage collection activity,
+and thread states in a single dashboard.
 
 ## Screenshots
 
@@ -15,11 +14,18 @@ For the full graph layout, use roughly 100–140 columns and 30–40 rows.
 
 ![JVM Inspector monitoring CPU history, heap memory, garbage collection, and thread states](docs/screenshots/live-dashboard.png)
 
+## Requirements
+
+- JDK 25 or newer
+- A terminal at least 60 columns wide and 24 rows tall. For the full dashboard
+  layout, aim for 100–140 columns and 30–40 rows.
+- Maven if you're building from source
+
 ## Download and install
 
 Download a prebuilt archive from [GitHub Releases](https://github.com/tanmaysingewar/jvm-inspector/releases).
 The first release is an early preview tested on macOS. Linux and Windows remain
-unverified. Users of the prebuilt download do not need Maven.
+unverified.
 
 Extract the ZIP or tar.gz, open the extracted directory, and run:
 
