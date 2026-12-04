@@ -1,8 +1,27 @@
 # JVM Inspector
 
 A local Java process inspector with a compact black-and-white terminal dashboard.
-Requires a JDK 25 or newer, Maven, and a terminal of at least 60 columns by 24 rows.
+Running a download requires JDK 25 or newer and a terminal of at least 60 columns
+by 24 rows. Building from source additionally requires Maven.
 For the full graph layout, use roughly 100–140 columns and 30–40 rows.
+
+## Download and install
+
+Download a prebuilt archive from [GitHub Releases](https://github.com/tanmaysingewar/jvm-inspector/releases).
+The first release is an early preview tested on macOS. Linux and Windows remain
+unverified. Users of the prebuilt download do not need Maven.
+
+Extract the ZIP or tar.gz, open the extracted directory, and run:
+
+```sh
+sh install.sh
+export PATH="$HOME/.local/bin:$PATH"
+jvminspector
+```
+
+The release installer copies files to `~/.local/share/jvminspector` and adds the
+command to `~/.local/bin`. Its included README covers uninstalling and upgrading.
+A standalone JAR is also available: `java -jar jvminspector-0.1.0.jar`.
 
 ## Build and open
 
@@ -14,7 +33,7 @@ mvn package
 Or launch the executable JAR:
 
 ```sh
-java -jar target/jvm-inspector-1.0-SNAPSHOT.jar
+java -jar target/jvm-inspector-0.1.0.jar
 ```
 
 The opening screen lists discoverable JVMs with their process IDs. Use **↑ / ↓**
@@ -26,6 +45,7 @@ every two seconds and the dashboard samples every second.
 | ↑ / ↓ (or k / j) | Select a JVM |
 | Enter | Open the selected JVM's dashboard |
 | r | Refresh the process list |
+| ↑ / ↓ (or k / j) on dashboard | Scroll thread details |
 | b / Esc | Return from the dashboard to the process list |
 | q / Ctrl+C | Quit and restore the terminal |
 
@@ -57,14 +77,20 @@ rm "$HOME/.local/bin/jvminspector"
 
 ## Reading the dashboard
 
-- **Layout:** a large CPU history graph sits above side-by-side heap and thread
-  panels, with garbage collection totals underneath. White text and gray borders
+- **Layout:** garbage collection lifetime totals occupy the right 20% of the top
+  row beside CPU history. Heap usage/history and a thread state matrix sit side by side in the middle,
+  with a thread details table underneath. Use ↑/↓ or j/k to scroll its live platform thread snapshots.
+  White text and gray borders
   use the terminal's default background, preserving its transparency; the process
   picker uses a light selection bar.
 - **History graphs:** real samples accumulate once per second, with the newest
   sample on the right. Up to 180 samples are retained per selected JVM. Narrow
-  graphs show the most recent samples that fit. CPU, heap (MiB), and thread graphs
-  scale independently; their scale is labeled. Missing CPU readings leave gaps.
+  graphs show the most recent samples that fit. The CPU graph scales automatically;
+  its scale is labeled. Heap history shows MiB over time. Missing CPU readings leave gaps.
+- **Thread matrix:** one grayscale square per sampled platform thread, grouped by
+  state. The legend maps each shade to Runnable, Blocked, Waiting, or Timed waiting.
+  Counts and the legend sit on the left, with a compact six-row grid on the right.
+  Enlarge the terminal if a +N more notice appears.
 - **CPU:** the application's share of all available processors. One fully busy
   thread on eight processors is approximately 12.5%. The first sample shows
   “Measuring…” because CPU usage requires two samples.
@@ -101,6 +127,18 @@ The interactive screen requires a real terminal. With redirected input/output,
 a no-argument launch prints guidance instead. Monitoring uses local JVM attach
 and JMX: the target must allow attachment and the current user must have access.
 
+## Local-only connections and offline use
+
+JVM Inspector monitors JVMs on this machine. Connections to the standard JDK
+local management agent use IPv4 loopback (`127.0.0.1`), so Wi-Fi and internet
+are not required. A target JVM can cache its Wi-Fi address inside an RMI stub;
+JVM Inspector keeps the advertised port but routes the connection to loopback.
+You do not need to add `java.rmi.server.hostname` to each monitored application.
+
+This still uses local TCP sockets inside your computer. Maven may need internet
+to download dependencies and plugins when building; the packaged tool runs
+offline. After updating the source, run `mvn package` and restart `jvminspector`.
+
 ## Verification
 
 ```sh
@@ -110,3 +148,21 @@ mvn test
 Tests cover metric meaning, unknown values, process selection, connection errors,
 terminal bounds, graph scaling and missing samples, bounded immutable history,
 and terminal control character sanitization.
+Connection tests also cover loopback routing, reconnecting to a target whose RMI
+stub advertises an unassigned IP address, and refusing a conflicting RMI factory.
+
+## Build release downloads
+
+```sh
+./bin/package-release
+```
+
+Requires Python 3 and Maven in addition to JDK 25+. This runs the tests and builds
+`target/releases/0.1.0/` containing a standalone JAR, ZIP, tar.gz, and
+`SHA256SUMS.txt`. Upload those four files to the matching GitHub Release.
+The archives contain their own installer and need no source checkout.
+
+## License
+
+MIT, copyright 2026 Tanmay Singewar. See [LICENSE](LICENSE). Bundled dependencies
+retain their own licenses; copies and notices are included in the runnable JAR.

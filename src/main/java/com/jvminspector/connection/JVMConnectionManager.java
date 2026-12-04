@@ -16,6 +16,8 @@ public class JVMConnectionManager {
     public JMXConnector connect(long pid)
             throws AttachNotSupportedException, IOException {
 
+        LoopbackRmiSocketFactory.install();
+
         VirtualMachine virtualMachine =
                 VirtualMachine.attach(Long.toString(pid));
 

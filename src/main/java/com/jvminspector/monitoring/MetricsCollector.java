@@ -11,6 +11,8 @@ import java.lang.management.RuntimeMXBean;
 import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.List;
+import java.lang.management.ThreadInfo;
+import java.util.Comparator;
 
 public class MetricsCollector {
 
@@ -70,6 +72,23 @@ public class MetricsCollector {
 
             throw exception;
         }
+    }
+
+    public List<ThreadInfo> collectThreadDetails() {
+        long[] threadIds = threads.getAllThreadIds();
+        ThreadInfo[] threadInfos = threads.getThreadInfo(threadIds);
+
+        List<ThreadInfo> details = new ArrayList<>();
+
+        for (ThreadInfo info : threadInfos) {
+            if (info != null) {
+                details.add(info);
+            }
+        }
+
+        details.sort(Comparator.comparingLong(ThreadInfo::getThreadId));
+
+        return List.copyOf(details);
     }
 
     private JVMMetrics collectSnapshot() {

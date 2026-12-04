@@ -13,7 +13,7 @@ import java.util.concurrent.Callable;
         name = "jvminspector",
         description = "Inspect and diagnose local JVM applications.",
         mixinStandardHelpOptions = true,
-        version = "JVM Inspector 1.0-SNAPSHOT",
+        version = "JVM Inspector 0.1.0",
         subcommands = {ListCommand.class, MonitorCommand.class}
 )
 public class Main implements Callable<Integer> {

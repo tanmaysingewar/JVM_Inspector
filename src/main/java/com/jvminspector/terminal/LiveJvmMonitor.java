@@ -5,6 +5,7 @@ import com.jvminspector.monitoring.CpuUsageCalculator;
 import com.jvminspector.monitoring.JVMMetrics;
 import com.jvminspector.monitoring.MetricsCollector;
 import com.sun.tools.attach.AttachNotSupportedException;
+import java.lang.management.ThreadInfo;
 
 import java.io.IOException;
 import java.time.LocalTime;
@@ -13,16 +14,40 @@ import java.util.List;
 
 /** Keeps attach/JMX work off the keyboard and rendering thread. */
 public final class LiveJvmMonitor implements AutoCloseable {
-    public record State(JVMMetrics metrics, OptionalDouble cpu, LocalTime updatedAt, String error,
-                        List<MetricHistory.Sample> history) {
+    public record State(
+            JVMMetrics metrics,
+            OptionalDouble cpu,
+            LocalTime updatedAt,
+            String error,
+            List<MetricHistory.Sample> history,
+            List<ThreadInfo> threadDetails
+    ) {
         public State {
             history = List.copyOf(history);
+            threadDetails = List.copyOf(threadDetails);
         }
-        public State(JVMMetrics metrics, OptionalDouble cpu, LocalTime updatedAt, String error) {
-            this(metrics, cpu, updatedAt, error, metrics == null ? List.of()
-                    : MetricHistory.append(List.of(), metrics, cpu));
+
+        public State(
+                JVMMetrics metrics,
+                OptionalDouble cpu,
+                LocalTime updatedAt,
+                String error
+        ) {
+            this(
+                    metrics,
+                    cpu,
+                    updatedAt,
+                    error,
+                    metrics == null
+                            ? List.of()
+                            : MetricHistory.append(List.of(), metrics, cpu),
+                    List.of()
+            );
         }
-        public boolean connecting() { return metrics == null && error == null; }
+
+        public boolean connecting() {
+            return metrics == null && error == null;
+        }
     }
 
     private volatile State state = new State(null, OptionalDouble.empty(), null, null);
@@ -46,9 +71,21 @@ public final class LiveJvmMonitor implements AutoCloseable {
             JVMMetrics previous = null;
             while (running) {
                 var current = collector.collect();
-                var cpu = previous == null ? OptionalDouble.empty() : calculator.calculate(previous, current);
-                state = new State(current, cpu, LocalTime.now(), null,
-                        MetricHistory.append(state.history(), current, cpu));
+                var threadDetails = collector.collectThreadDetails();
+
+                var cpu = previous == null
+                        ? OptionalDouble.empty()
+                        : calculator.calculate(previous, current);
+
+                state = new State(
+                        current,
+                        cpu,
+                        LocalTime.now(),
+                        null,
+                        MetricHistory.append(state.history(), current, cpu),
+                        threadDetails
+                );
+
                 previous = current;
                 Thread.sleep(1000);
             }
@@ -74,7 +111,15 @@ public final class LiveJvmMonitor implements AutoCloseable {
     private void fail(String message) {
         if (running) {
             var last = state;
-            state = new State(last.metrics(), last.cpu(), last.updatedAt(), message, last.history());
+
+            state = new State(
+                    last.metrics(),
+                    last.cpu(),
+                    last.updatedAt(),
+                    message,
+                    last.history(),
+                    last.threadDetails()
+            );
         }
     }
 

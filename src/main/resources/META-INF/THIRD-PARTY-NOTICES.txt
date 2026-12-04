@@ -1,0 +1,21 @@
+JVM Inspector
+Copyright (c) 2026 Tanmay Singewar
+JVM Inspector source is licensed under MIT; see licenses/jvminspector-MIT.txt.
+
+Bundled runtime dependencies retain their respective licenses:
+
+picocli 4.7.7
+https://github.com/remkop/picocli/tree/v4.7.7
+Apache License, Version 2.0
+Full license: licenses/picocli-4.7.7-APACHE-2.0.txt
+
+JLine bundle 3.30.6
+https://github.com/jline/jline3/tree/jline-3.30.6
+BSD 3-Clause
+Copyright (c) 2002-2023, the original author or authors. All rights reserved.
+The bundle includes org.jline.jansi (jansi-core):
+Copyright (c) 2009-2023, the original author(s), BSD 3-Clause.
+Full license: licenses/jline-3.30.6-BSD-3-Clause.txt
+
+JUnit and its dependencies are used for tests only and are not bundled in the
+runnable release JAR.

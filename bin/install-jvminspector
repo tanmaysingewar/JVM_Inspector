@@ -4,7 +4,7 @@ project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 install_dir="${JVMINSPECTOR_INSTALL_DIR:-$HOME/.local/bin}"
 launcher="$project_dir/bin/jvminspector"
 command_path="$install_dir/jvminspector"
-if [ ! -f "$project_dir/target/jvm-inspector-1.0-SNAPSHOT.jar" ]; then
+if [ ! -f "$project_dir/target/jvm-inspector-0.1.0.jar" ]; then
     echo "Build first with: mvn package" >&2
     exit 1
 fi

@@ -6,6 +6,7 @@ import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 import org.jline.utils.AttributedString;
 import org.jline.utils.Display;
+import org.jline.utils.NonBlockingReader;
 import org.jline.utils.InfoCmp.Capability;
 
 import java.io.IOException;
@@ -18,6 +19,7 @@ public final class InteractiveInspector {
     private VirtualMachineDescriptor selectedProcess;
     private List<VirtualMachineDescriptor> processes = List.of();
     private int selected;
+    private int threadOffset;
     private String discoveryError;
 
     public int run() throws IOException {
@@ -53,11 +55,18 @@ public final class InteractiveInspector {
                         oldWidth = width;
                         oldHeight = height;
                     }
-                    List<AttributedString> frame = monitor == null
-                            ? view.picker(processes, selected, discoveryError, width, height)
-                            : view.dashboard(selectedProcess, monitor.state(), width, height);
+                    List<AttributedString> frame;
+                    if (monitor == null) {
+                        frame = view.picker(processes, selected, discoveryError, width, height);
+                    } else {
+                        var snapshot = monitor.state();
+                        threadOffset = DashboardView.clampThreadOffset(
+                                threadOffset, snapshot.threadDetails().size(), height, width);
+                        frame = view.dashboard(selectedProcess, snapshot, width, height,
+                                snapshot.threadDetails(), threadOffset);
+                    }
                     display.update(frame, 0);
-                    int key = terminal.reader().read(100);
+                    int key = readKey(terminal.reader());
                     if (key == -1 || key == 3 || key == 4 || key == 'q' || key == 'Q') {
                         running = false;
                     } else if (monitor != null) {
@@ -66,22 +75,20 @@ public final class InteractiveInspector {
                             monitor = null;
                             nextDiscovery = 0;
                             display.clear();
+                        } else if (key == 'k') {
+                            threadOffset = Math.max(0, threadOffset - 1);
+                        } else if (key == 'j') {
+                            threadOffset = DashboardView.clampThreadOffset(
+                                    threadOffset + 1, monitor.state().threadDetails().size(), height, width);
                         }
                     } else if (key == 'r' || key == 'R') {
                         nextDiscovery = 0;
                     } else if (key == '\r' || key == '\n') {
                         if (!processes.isEmpty()) {
                             selectedProcess = processes.get(selected);
+                            threadOffset = 0;
                             monitor = new LiveJvmMonitor(Long.parseLong(selectedProcess.id()));
                             display.clear();
-                        }
-                    } else if (key == 27) {
-                        // Both normal and application cursor modes (ESC [ A / ESC O A).
-                        int prefix = terminal.reader().read(100);
-                        if (prefix == '[' || prefix == 'O') {
-                            int direction = terminal.reader().read(100);
-                            if (direction == 'A') selected = Math.max(0, selected - 1);
-                            if (direction == 'B') selected = Math.min(Math.max(0, processes.size() - 1), selected + 1);
                         }
                     } else if (key == 'k') {
                         selected = Math.max(0, selected - 1);
@@ -100,6 +107,22 @@ public final class InteractiveInspector {
                 }
             }
         }
+    }
+
+    /** Decode arrows before handling Escape as Back, in both picker and dashboard. */
+    static int readKey(NonBlockingReader reader) throws IOException {
+        int key = reader.read(100);
+        if (key != 27) return key;
+        int prefix = reader.read(100);
+        if (prefix == NonBlockingReader.READ_EXPIRED || prefix == -1) return 27;
+        if (prefix == '[' || prefix == 'O') {
+            return switch (reader.read(100)) {
+                case 'A' -> 'k';
+                case 'B' -> 'j';
+                default -> NonBlockingReader.READ_EXPIRED;
+            };
+        }
+        return NonBlockingReader.READ_EXPIRED;
     }
 
     private void discover() {

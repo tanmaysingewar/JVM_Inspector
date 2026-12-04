@@ -35,7 +35,7 @@ class MetricHistoryTest {
     void publishedStateDoesNotChangeWhenInputHistoryChanges() {
         var source = new ArrayList<MetricHistory.Sample>();
         source.add(new MetricHistory.Sample(12.5, 1, 3));
-        var state = new LiveJvmMonitor.State(metrics(3), OptionalDouble.of(12.5), LocalTime.NOON, null, source);
+        var state = new LiveJvmMonitor.State(metrics(3), OptionalDouble.of(12.5), LocalTime.NOON, null, source, List.of());
         source.clear();
         assertEquals(1, state.history().size());
         assertThrows(UnsupportedOperationException.class, () -> state.history().clear());

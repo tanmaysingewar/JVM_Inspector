@@ -11,7 +11,11 @@ while [ -L "$launcher" ]; do
     esac
 done
 project_dir=$(CDPATH= cd -- "$(dirname -- "$launcher")/.." && pwd)
-jar="$project_dir/target/jvm-inspector-1.0-SNAPSHOT.jar"
+if [ -d "$project_dir/lib" ]; then
+    jar="$project_dir/lib/jvminspector.jar"
+else
+    jar="$project_dir/target/jvm-inspector-0.1.0.jar"
+fi
 if [ ! -f "$jar" ]; then
     echo "Build JVM Inspector first: cd \"$project_dir\" && mvn package" >&2
     exit 1

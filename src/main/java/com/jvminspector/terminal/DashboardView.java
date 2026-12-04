@@ -6,6 +6,7 @@ import org.jline.utils.AttributedString;
 import org.jline.utils.AttributedStringBuilder;
 import org.jline.utils.AttributedStyle;
 
+import java.lang.management.ThreadInfo;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,12 @@ public final class DashboardView {
 
     public List<AttributedString> dashboard(VirtualMachineDescriptor process, LiveJvmMonitor.State state,
                                             int width, int height) {
+        return dashboard(process, state, width, height, state.threadDetails(), 0);
+    }
+
+    /** Pass null until a thread snapshot is available; offset controls the first visible row. */
+    public List<AttributedString> dashboard(VirtualMachineDescriptor process, LiveJvmMonitor.State state,
+                                            int width, int height, List<ThreadInfo> threadDetails, int threadOffset) {
         if (width < 60 || height < 24) return small(width, height);
         int columns = width - 1;
         String status = state.error() != null ? "STOPPED" : state.connecting() ? "CONNECTING" : "LIVE";
@@ -72,24 +79,43 @@ public final class DashboardView {
             body.add(line(" Press b to return to the list and choose another JVM.", GRAY));
             frame.addAll(panel("CONNECTION", body, columns, height - 3));
         } else {
-            int contentHeight = height - 3;
-            int cpuHeight = Math.max(7, contentHeight * 38 / 100);
-            int gcHeight = Math.min(8, Math.max(6, contentHeight / 4));
-            int middleHeight = contentHeight - cpuHeight - gcHeight;
-            // At 60×24, keep three GC rows and both compact lower panels readable.
-            if (middleHeight < 7) { cpuHeight -= 7 - middleHeight; middleHeight = 7; }
-            frame.addAll(cpuPanel(state, columns, cpuHeight));
-            int leftWidth = (columns - 1) / 2;
+            int cpuHeight = topPanelHeight(height);
+            int middleHeight = middlePanelHeight();
+            int detailsHeight = height - 3 - cpuHeight - middleHeight;
+            int gcWidth = (columns - 1) / 5;
+            var gc = gcPanel(state.metrics(), gcWidth, cpuHeight);
+            var cpu = cpuPanel(state, columns - gcWidth - 1, cpuHeight);
+            for (int row = 0; row < cpuHeight; row++) {
+                frame.add(new AttributedStringBuilder().append(cpu.get(row))
+                        .style(TEXT).append(' ').style(AttributedStyle.DEFAULT).append(gc.get(row)).toAttributedString());
+            }
+            int rightWidth = Math.min((columns - 1) / 2,
+                    31 + Math.max(1, (state.threadDetails().size() + 5) / 6));
+            int leftWidth = columns - rightWidth - 1;
             var left = memoryPanel(state, leftWidth, middleHeight);
-            var right = threadPanel(state, columns - leftWidth - 1, middleHeight);
+            var right = threadPanel(state, rightWidth, middleHeight);
             for (int row = 0; row < middleHeight; row++) {
                 frame.add(new AttributedStringBuilder().append(left.get(row))
-                        .style(TEXT).append(' ').append(right.get(row)).toAttributedString());
+                        .style(TEXT).append(' ').style(AttributedStyle.DEFAULT).append(right.get(row)).toAttributedString());
             }
-            frame.addAll(gcPanel(state.metrics(), columns, gcHeight));
+            frame.addAll(threadDetailsPanel(threadDetails, threadOffset, columns, detailsHeight));
         }
-        frame.add(line(pad(" b / Esc Back to JVMs   q Quit   Ctrl+C Exit   1s", columns), GRAY));
+        frame.add(line(pad(" ↑↓ / j k Threads   b Back to JVMs   q Quit   1s", columns), GRAY));
         return frame;
+    }
+
+    private static int topPanelHeight(int height) {
+        return Math.max(8, Math.min(10, (height - 3) / 4));
+    }
+
+    private static int middlePanelHeight() {
+        return 8; // Borders plus six uninterrupted matrix rows.
+    }
+
+    static int clampThreadOffset(int offset, int count, int height, int width) {
+        int detailsHeight = height - 3 - topPanelHeight(height) - middlePanelHeight();
+        int visible = Math.max(1, detailsHeight - 4);
+        return Math.max(0, Math.min(offset, count - visible));
     }
 
     private List<AttributedString> cpuPanel(LiveJvmMonitor.State state, int width, int height) {
@@ -107,7 +133,7 @@ public final class DashboardView {
         var body = new ArrayList<AttributedString>();
         for (int row = 0; row < plotHeight; row++) {
             body.add(new AttributedStringBuilder().style(row == plotHeight - 1 ? GRAY : TEXT)
-                    .append(graph.get(row)).style(GRAY).append(" │ ").style(row == 0 ? WHITE : TEXT)
+                    .append(graph.get(row)).style(GRAY).append("   ").style(row == 0 ? WHITE : TEXT)
                     .append(pad(row < sidebar.size() ? sidebar.get(row) : "", sidebarWidth))
                     .toAttributedString());
         }
@@ -119,53 +145,133 @@ public final class DashboardView {
     private List<AttributedString> memoryPanel(LiveJvmMonitor.State state, int width, int height) {
         var m = state.metrics();
         double percent = m.heapMaxBytes() > 0 ? 100.0 * m.heapUsedBytes() / m.heapMaxBytes() : -1;
-        var values = state.history().stream().map(MetricHistory.Sample::heapUsedMiB).toList();
-        double ceiling = HistoryChart.ceiling(values, 1);
         var body = new ArrayList<AttributedString>();
         body.add(line(width < 38
                 ? compactMemory(m.heapUsedBytes()) + " / " + compactMemory(m.heapMaxBytes()) + " used/max"
                 : memory(m.heapUsedBytes()) + " used / " + memory(m.heapMaxBytes()) + " max", WHITE));
-        int barWidth = Math.max(4, width - 13);
-        body.add(new AttributedStringBuilder().style(TEXT).append(bar(percent, barWidth))
-                .style(WHITE).append(percent >= 0 ? format(" %.1f%%", percent) : " N/A").toAttributedString());
-        var graph = HistoryChart.render(values, width - 4, Math.max(1, height - 6), ceiling);
-        for (String row : graph) body.add(line(row, GRAY));
+        int plotWidth = Math.max(1, width - 4 - 8);
+        String percentage = percent >= 0 ? format("%.1f%%", percent) : "N/A";
+        body.add(new AttributedStringBuilder().style(TEXT).append(bar(percent, plotWidth))
+                .style(WHITE).append(format("%8s", percentage)).toAttributedString());
+        var values = state.history().stream().map(MetricHistory.Sample::heapUsedMiB).toList();
+        double ceiling = HistoryChart.ceiling(values, 1);
+        for (String row : HistoryChart.render(values, plotWidth, height - 6, ceiling)) {
+            body.add(line(row, GRAY));
+        }
         body.add(line("commit " + compactMemory(m.heapCommittedBytes()) + " · nonheap " + compactMemory(m.nonHeapUsedBytes()), TEXT));
         body.add(line(format("history 0–%.0f MiB · newest →", ceiling), GRAY));
         return panel("HEAP MEMORY", body, width, height);
     }
 
+    private static AttributedStyle threadStyle(Thread.State state) {
+        return switch (state) {
+            case RUNNABLE -> TEXT.foreground(15);
+            case BLOCKED -> TEXT.foreground(250).bold();
+            case WAITING -> TEXT.foreground(245);
+            case TIMED_WAITING -> TEXT.foreground(240);
+            default -> GRAY;
+        };
+    }
+
     private List<AttributedString> threadPanel(LiveJvmMonitor.State state, int width, int height) {
         var m = state.metrics();
-        var values = state.history().stream().map(sample -> (double) sample.threads()).toList();
         var body = new ArrayList<AttributedString>();
-        body.add(line(m.livePlatformThreads() + " live / " + m.peakPlatformThreads() + " peak", WHITE));
-        body.add(line("Platform threads only", GRAY));
-        double ceiling = HistoryChart.ceiling(values, 5);
-        for (String row : HistoryChart.render(values, width - 4, Math.max(1, height - 6), ceiling)) {
-            body.add(line(row, TEXT));
+        int inside = width - 4;
+        int neededColumns = Math.max(1, (state.threadDetails().size() + 5) / 6);
+        int infoWidth = Math.min(24, Math.max(10, inside - 3 - neededColumns));
+        int matrixWidth = Math.max(1, inside - infoWidth - 3);
+        int rows = 6;
+        var threads = state.threadDetails().stream()
+                .sorted(java.util.Comparator.comparing(ThreadInfo::getThreadState)
+                        .thenComparingLong(ThreadInfo::getThreadId)).toList();
+        int columns = Math.max(1, Math.min(matrixWidth, (threads.size() + rows - 1) / rows));
+        int visible = Math.min(threads.size(), columns * rows);
+        int hidden = threads.size() - visible;
+        boolean compact = infoWidth < 24;
+        var states = List.of(Thread.State.RUNNABLE, Thread.State.BLOCKED,
+                Thread.State.WAITING, Thread.State.TIMED_WAITING);
+        var labels = compact ? List.of("Run", "Block", "Wait", "Timed")
+                : List.of("Runnable", "Blocked", "Waiting", "Timed waiting");
+        for (int row = 0; row < rows; row++) {
+            var info = new AttributedStringBuilder();
+            if (row == 0) {
+                info.style(WHITE).append(pad(compact ? m.livePlatformThreads() + " live"
+                        : m.livePlatformThreads() + " live / " + m.peakPlatformThreads() + " peak", infoWidth));
+            } else if (row == 1) {
+                info.style(GRAY).append(pad(hidden > 0 ? "+" + hidden + " more"
+                        : compact ? m.peakPlatformThreads() + " peak" : "Virtual threads excluded", infoWidth));
+            } else {
+                info.style(threadStyle(states.get(row - 2))).append('█').style(TEXT)
+                        .append(pad(" " + labels.get(row - 2), infoWidth - 1));
+            }
+            var cells = new AttributedStringBuilder().append(info.toAttributedString())
+                    .style(TEXT).append("   ").style(TEXT).append(" ".repeat(matrixWidth - columns));
+            for (int column = 0; column < columns; column++) {
+                int index = column * rows + row;
+                if (index < visible) {
+                    cells.style(threadStyle(threads.get(index).getThreadState())).append('█');
+                } else {
+                    cells.style(TEXT).append(' ');
+                }
+            }
+            body.add(cells.toAttributedString());
         }
-        body.add(line("Virtual threads excluded", GRAY));
-        body.add(line(format("history 0–%.0f threads", ceiling), GRAY));
         return panel("THREADS", body, width, height);
     }
 
     private List<AttributedString> gcPanel(JVMMetrics metrics, int width, int height) {
         var body = new ArrayList<AttributedString>();
-        int nameWidth = width - 29;
-        body.add(line(pad("COLLECTOR", nameWidth) + pad("COLLECTIONS", 14) + "TIME", GRAY));
-        int available = height - 3;
-        int visible = metrics.garbageCollectors().size() > available ? Math.max(0, available - 1) : available;
-        for (int i = 0; i < Math.min(visible, metrics.garbageCollectors().size()); i++) {
+        int inside = width - 4;
+        int capacity = (height - 3) / 2;
+        int visible = Math.min(capacity, metrics.garbageCollectors().size());
+        boolean spaced = height - 3 - visible * 2 >= visible - 1;
+        for (int i = 0; i < visible; i++) {
             var gc = metrics.garbageCollectors().get(i);
-            body.add(line(pad(safe(gc.name()), nameWidth) + pad(number(gc.collectionCount()), 14)
-                    + (gc.collectionTimeMillis() < 0 ? "N/A" : gc.collectionTimeMillis() + " ms"), TEXT));
+            String name = safe(gc.name());
+            if (new AttributedString(name).columnLength() > inside) {
+                name = name.replace(" Generation", "").replace(" Concurrent GC", " Concurrent");
+            }
+            body.add(line(pad(name, inside), WHITE));
+            String count = number(gc.collectionCount());
+            String time = gc.collectionTimeMillis() < 0 ? "N/A" : gc.collectionTimeMillis() + " ms";
+            String totals = count + " collections · " + time;
+            if (totals.length() > inside) totals = count + " runs · " + time.replace(" ms", "ms");
+            if (totals.length() > inside) totals = count + "/" + time.replace(" ms", "ms");
+            body.add(line(pad(totals, inside), TEXT));
+            if (spaced && i < visible - 1) body.add(line("", TEXT));
         }
-        if (metrics.garbageCollectors().isEmpty()) body.add(line("No collection statistics available.", GRAY));
-        if (metrics.garbageCollectors().size() > visible) {
-            body.add(line("+ " + (metrics.garbageCollectors().size() - visible) + " more collectors; enlarge terminal", GRAY));
+        if (metrics.garbageCollectors().isEmpty()) body.add(line("No data", GRAY));
+        int remaining = metrics.garbageCollectors().size() - visible;
+        if (remaining > 0) {
+            while (body.size() < height - 3) body.add(line("", TEXT));
+            body.add(line("+" + remaining + " more", GRAY));
         }
-        return panel("GARBAGE COLLECTION / lifetime totals", body, width, height);
+        return panel(width < 23 ? "GC" : "GARBAGE COLLECTION", body, width, height);
+    }
+
+    private List<AttributedString> threadDetailsPanel(List<ThreadInfo> threads, int offset, int width, int height) {
+        var body = new ArrayList<AttributedString>();
+        int idWidth = 21; // All positive long IDs fit, plus column spacing.
+        int stateWidth = 14;
+        int nameWidth = width - 4 - idWidth - stateWidth;
+        body.add(line(pad("ID", idWidth) + pad("NAME", nameWidth) + "STATE", GRAY));
+        if (threads == null) {
+            body.add(line("Thread details not connected yet.", GRAY));
+        } else if (threads.isEmpty()) {
+            body.add(line("No platform threads in this snapshot.", GRAY));
+        } else {
+            int visible = height - 4; // Borders, column heading, and range footer.
+            int start = Math.max(0, Math.min(offset, threads.size() - visible));
+            int end = Math.min(threads.size(), start + visible);
+            for (int i = start; i < end; i++) {
+                var thread = threads.get(i);
+                body.add(line(pad(Long.toString(thread.getThreadId()), idWidth)
+                        + pad(safe(thread.getThreadName()), nameWidth) + thread.getThreadState().name(), TEXT));
+            }
+            body.add(line("Showing " + (start + 1) + "–" + end + " of " + threads.size()
+                    + " · platform threads", GRAY));
+        }
+        return panel("THREAD DETAILS", body, width, height);
     }
 
     private List<AttributedString> heading(String subtitle, String status, int width) {
@@ -188,7 +294,7 @@ public final class DashboardView {
         for (int row = 0; row < height - 2; row++) {
             var text = row < content.size() ? content.get(row) : AttributedString.EMPTY;
             text = text.columnSubSequence(0, Math.max(0, width - 4));
-            result.add(new AttributedStringBuilder().style(GRAY).append("│ ").append(text)
+            result.add(new AttributedStringBuilder().style(GRAY).append("│ ").style(AttributedStyle.DEFAULT).append(text)
                     .style(TEXT).append(" ".repeat(Math.max(0, width - 4 - text.columnLength())))
                     .style(GRAY).append(" │").toAttributedString());
         }
