@@ -5,6 +5,16 @@ Running a download requires JDK 25 or newer and a terminal of at least 60 column
 by 24 rows. Building from source additionally requires Maven.
 For the full graph layout, use roughly 100–140 columns and 30–40 rows.
 
+## Screenshots
+
+### JVM picker
+
+![JVM Inspector listing local Java processes and their process IDs](docs/screenshots/jvm-picker.png)
+
+### Live dashboard
+
+![JVM Inspector monitoring CPU history, heap memory, garbage collection, and thread states](docs/screenshots/live-dashboard.png)
+
 ## Download and install
 
 Download a prebuilt archive from [GitHub Releases](https://github.com/tanmaysingewar/jvm-inspector/releases).
