@@ -10,9 +10,9 @@ Why does a search stall for three seconds when the longest garbage collection
 pause lasts just 10 ms? Follow the blocked thread to the lock owner, then see
 what changes when the application rebuilds its index outside the lock.
 
-[![Preview of JVM Inspector tracing a blocked search to the index refresh thread](docs/screenshots/three-second-search.gif)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4)
+[![Watch JVM Inspector trace a blocked search to the index refresh thread](docs/screenshots/three-second-search.gif)](https://www.tanmay.work/projects/jvm-inspector#demo)
 
-[Download the full demo (MP4, 1 min 56 sec, 76 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt) · [Video credits](docs/demo-credits.md)
+[Watch the demo (1 min 56 sec)](https://www.tanmay.work/projects/jvm-inspector#demo) · [Download MP4 (70 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4?v=8) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt?v=8) · [Video credits](docs/demo-credits.md)
 
 ## Screenshots
 

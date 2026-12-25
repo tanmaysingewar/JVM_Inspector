@@ -10,7 +10,7 @@ are intended for macOS/Linux; Linux and Windows remain unverified. You need a
 
 Follow a blocked search from the Threads tab to the code holding the lock.
 
-[Download the full demo (MP4, 1 min 56 sec, 76 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt) · [Video credits](https://github.com/tanmaysingewar/JVM_Inspector/blob/v0.2.0/docs/demo-credits.md)
+[Watch the demo (1 min 56 sec)](https://www.tanmay.work/projects/jvm-inspector#demo) · [Download MP4 (70 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4?v=8) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt?v=8) · [Video credits](https://github.com/tanmaysingewar/JVM_Inspector/blob/main/docs/demo-credits.md)
 
 ## Install the command
 

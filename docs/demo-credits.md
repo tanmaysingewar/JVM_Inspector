@@ -1,6 +1,6 @@
 # The three-second search
 
-[Download the full demo (MP4, 1 min 56 sec, 76 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt)
+[Watch the demo (1 min 56 sec)](https://www.tanmay.work/projects/jvm-inspector#demo) · [Download MP4 (70 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4?v=8) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt?v=8)
 
 The demo follows a local Java application that searches 30,000 generated event
 listings. The application feeds its index over three seconds. Moving the rebuild
@@ -11,8 +11,10 @@ The application timed eight searches per version. Median search time fell from
 3,006.182 ms to 1.001 ms, with 4,868 matches in every run. These measurements
 describe this example. JVM Inspector identified the lock owner.
 
-The terminal scenes use reformatted JVM Inspector captures. The opening request
-timer illustrates the delay. OpenAI Sound generated the narration, music and
+The table illustrates the search using titles and cities from the demo dataset.
+Row 13 shows how the application converts each event to lowercase before
+searching for `java`. The terminal scenes use reformatted JVM Inspector
+captures. The opening request timer illustrates the delay. OpenAI Sound generated the narration, music and
 sound effects.
 
 ## Photograph credits
