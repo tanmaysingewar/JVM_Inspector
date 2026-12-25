@@ -1,6 +1,4 @@
-package com.jvminspector.terminal;
-
-import com.jvminspector.monitoring.JVMMetrics;
+package com.jvminspector.monitoring;
 
 import java.util.ArrayList;
 import java.util.List;

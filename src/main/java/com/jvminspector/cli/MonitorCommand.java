@@ -5,14 +5,10 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
-import com.jvminspector.connection.JVMConnectionManager;
+import com.jvminspector.monitoring.MonitoringSession;
 import com.sun.tools.attach.AttachNotSupportedException;
 import java.util.concurrent.TimeUnit;
-import com.jvminspector.monitoring.MetricsCollector;
-import com.jvminspector.monitoring.CpuUsageCalculator;
 
-import com.jvminspector.terminal.MetricsRenderer;
-import com.jvminspector.monitoring.MonitoringService;
 import java.util.concurrent.CountDownLatch;
 import java.time.Duration;
 
@@ -79,22 +75,19 @@ public class MonitorCommand implements Callable<Integer> {
         runtime.addShutdownHook(shutdownHook);
 
         try {
-            try (var connection = new JVMConnectionManager().connect(pid)) {
-                var collector = new MetricsCollector(
-                        connection.getMBeanServerConnection()
-                );
-
-                var service = new MonitoringService(
-                        collector,
-                        new CpuUsageCalculator(),
-                        new MetricsRenderer()
-                );
-
+            try (var session = MonitoringSession.open(pid)) {
+                var renderer = new MetricsRenderer();
                 var out = spec.commandLine().getOut();
                 out.println("Connected to JVM " + pid);
                 out.flush();
 
-                service.run(interval, out);
+                while (!Thread.currentThread().isInterrupted()) {
+                    var current = session.collect();
+                    renderer.render(current, session.calculateCpu(current), out);
+                    out.println();
+                    out.flush();
+                    TimeUnit.NANOSECONDS.sleep(interval.toNanos());
+                }
 
                 return 0;
             } catch (AttachNotSupportedException exception) {

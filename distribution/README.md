@@ -6,6 +6,12 @@ This is an early preview release, tested on macOS. The included shell launchers
 are intended for macOS/Linux; Linux and Windows remain unverified. You need a
 **JDK 25 or newer** to run the application. Maven is not required for this download.
 
+## Demo · The three-second search
+
+Follow a blocked search from the Threads tab to the code holding the lock.
+
+[Download the full demo (MP4, 1 min 56 sec, 76 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt) · [Video credits](https://github.com/tanmaysingewar/JVM_Inspector/blob/v0.2.0/docs/demo-credits.md)
+
 ## Install the command
 
 Extract the complete ZIP or tar.gz archive, open a terminal in its extracted
@@ -33,10 +39,12 @@ provide more space for graphs and thread details.
 
 ## Controls
 
-- Arrow keys: select a JVM; Enter: open its dashboard.
-- Arrow keys or j/k on the dashboard: scroll thread details.
-- b or Esc: return to the JVM list.
-- q or Ctrl+C: quit.
+- Select a JVM with ↑ / ↓ and press Enter to open its dashboard.
+- Use 1–8 to switch between Overview, Memory, Threads, GC, Classes, JVM, Objects and Profiling.
+- In Threads, select a thread with ↑ / ↓ and press Enter to see its stack and lock owner.
+- Press Space to pause or resume the display.
+- Press b or Esc to close details, return to Overview, then return to the JVM list.
+- Press q or Ctrl+C to quit.
 
 ```sh
 jvminspector list
@@ -63,7 +71,7 @@ link (`~/.local/bin/jvminspector`) before running this release's installer.
 
 ## Source and licenses
 
-Source: https://github.com/tanmaysingewar/jvm-inspector
+Source: https://github.com/tanmaysingewar/JVM_Inspector
 
 JVM Inspector is MIT licensed; see LICENSE. The bundled JAR includes dependency
 license texts under `META-INF/licenses/` and third-party notices under `META-INF/`.

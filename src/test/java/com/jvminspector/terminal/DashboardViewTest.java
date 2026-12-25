@@ -1,5 +1,7 @@
 package com.jvminspector.terminal;
 
+import com.jvminspector.monitoring.MetricHistory;
+
 import com.jvminspector.monitoring.JVMMetrics;
 import com.sun.tools.attach.VirtualMachineDescriptor;
 import org.jline.utils.AttributedString;

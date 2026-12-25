@@ -2,7 +2,17 @@
 
 JVM Inspector lets you monitor running Java applications from your terminal.
 Pick a local JVM to see live CPU and heap usage, garbage collection activity,
-and thread states in a single dashboard.
+and thread states. Explore classes, JVM settings, sampled allocations, and live flame graphs in eight terminal tabs.
+
+## Demo · The three-second search
+
+Why does a search stall for three seconds when the longest garbage collection
+pause lasts just 10 ms? Follow the blocked thread to the lock owner, then see
+what changes when the application rebuilds its index outside the lock.
+
+[![Preview of JVM Inspector tracing a blocked search to the index refresh thread](docs/screenshots/three-second-search.gif)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4)
+
+[Download the full demo (MP4, 1 min 56 sec, 76 MB)](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.mp4) · [English captions](https://github.com/tanmaysingewar/JVM_Inspector/releases/download/v0.2.0/jvminspector-demo.srt) · [Video credits](docs/demo-credits.md)
 
 ## Screenshots
 
@@ -10,7 +20,7 @@ and thread states in a single dashboard.
 
 ![JVM Inspector listing local Java processes and their process IDs](docs/screenshots/jvm-picker.png)
 
-### Live dashboard
+### Earlier single-screen dashboard
 
 ![JVM Inspector monitoring CPU history, heap memory, garbage collection, and thread states](docs/screenshots/live-dashboard.png)
 
@@ -18,14 +28,13 @@ and thread states in a single dashboard.
 
 - JDK 25 or newer
 - A terminal at least 60 columns wide and 24 rows tall. For the full dashboard
-  layout, aim for 100–140 columns and 30–40 rows.
+  layout, aim for 128–160 columns and 36–42 rows. Narrow terminals clip long fields.
 - Maven if you're building from source
 
 ## Download and install
 
-Download a prebuilt archive from [GitHub Releases](https://github.com/tanmaysingewar/jvm-inspector/releases).
-The first release is an early preview tested on macOS. Linux and Windows remain
-unverified.
+Download a prebuilt archive from [GitHub Releases](https://github.com/tanmaysingewar/JVM_Inspector/releases).
+This release was tested on macOS. Linux and Windows remain unverified.
 
 Extract the ZIP or tar.gz, open the extracted directory, and run:
 
@@ -37,7 +46,7 @@ jvminspector
 
 The release installer copies files to `~/.local/share/jvminspector` and adds the
 command to `~/.local/bin`. Its included README covers uninstalling and upgrading.
-A standalone JAR is also available: `java -jar jvminspector-0.1.0.jar`.
+A standalone JAR is also available: `java -jar jvminspector-0.2.0.jar`.
 
 ## Build and open
 
@@ -49,7 +58,7 @@ mvn package
 Or launch the executable JAR:
 
 ```sh
-java -jar target/jvm-inspector-0.1.0.jar
+java -jar target/jvm-inspector-0.2.0.jar
 ```
 
 The opening screen lists discoverable JVMs with their process IDs. Use **↑ / ↓**
@@ -61,9 +70,46 @@ every two seconds and the dashboard samples every second.
 | ↑ / ↓ (or k / j) | Select a JVM |
 | Enter | Open the selected JVM's dashboard |
 | r | Refresh the process list |
-| ↑ / ↓ (or k / j) on dashboard | Scroll thread details |
-| b / Esc | Return from the dashboard to the process list |
+| 1–8 | Switch tab |
+| ↑ / ↓ | Select a row or scroll a detail view |
+| Space | Freeze or resume the displayed snapshot |
+| b / Esc | Close details, return to Overview, then return to the picker |
 | q / Ctrl+C | Quit and restore the terminal |
+
+## Eight live tabs
+
+| Key | View | Controls and data |
+| --- | --- | --- |
+| 1 | Overview | CPU and heap history, collection totals, platform thread states and CPU. Press Enter to inspect the selected thread. |
+| 2 | Memory | Heap and non-heap pools, direct and mapped buffers, heap history and the last observed GC. Scroll the pool changes with ↑ / ↓. |
+| 3 | Threads | Enter shows a thread's stack, lock owner, waits and blocks. Use ↑ / ↓ to scroll the stack. |
+| 4 | GC | Select a collection to pin it. Enter toggles pool changes and trigger details. L follows new events. |
+| 5 | Classes | L shows loading trends, C loaders, P packages, J compilations, E the class browser. Press / to filter, Enter to inspect, Esc to clear, R to refresh the index. Use the arrow keys here because J opens the compiler view. |
+| 6 | JVM | Browse VM flags and their origins. L compares the estimated layout of one million two-int Stock objects under different header assumptions. This calculation leaves the VM configuration unchanged. |
+| 7 | Objects | Select a sampled type with ↑ / ↓ and an allocation path with ← / →. Enter opens that method in Profiling. |
+| 8 | Profiling | C shows CPU hotspots, A allocation sites and F the flame graph. Select a method and press Enter to focus its caller. In the graph use ↑ / ↓ for depth, ← / → for siblings, Enter to zoom, M to switch metrics and R to reset. |
+
+### What the measurements cover
+
+- The active view refreshes after each sample, normally about once per second.
+  Space freezes the display while collection continues. Change tabs to leave a collector.
+- Thread CPU uses one core as 100%. Deadlock checks run at most every 15 seconds
+  on Overview and Threads. A selected stack is limited to 64 frames.
+- GC notifications begin when the Inspector connects. Event details are limited
+  to the latest 512 collections. JVM lifetime totals may include earlier events.
+- Classes uses a HotSpot loader snapshot of up to 100,000 non-array classes.
+  Refresh after loading more classes. Member information comes from the local
+  JDK or a matching file on the target class path. Custom loaders, generated
+  classes, nested archives and runtime transformations can differ or have no match.
+- Classes uses JDK Flight Recorder (JFR) for recent class and compiler events.
+  Objects and Profiling share one JFR stream with a rolling 30-second window,
+  capped at 12,000 samples with up to 48 Java frames per stack. Leaving those
+  tabs closes the corresponding stream. Streaming may use temporary disk space.
+  There is no recording export or playback.
+- Allocation amounts are weighted estimates of bytes allocated, including
+  short-lived objects. They do not measure retained heap. CPU rankings count
+  sampled Java stacks. Waiting for samples is normal on an idle JVM.
+  Results depend on target support and permissions.
 
 ## Install the global command
 
@@ -91,25 +137,17 @@ installer from its new location. To uninstall:
 rm "$HOME/.local/bin/jvminspector"
 ```
 
-## Reading the dashboard
+## Reading Overview
 
-- **Layout:** garbage collection lifetime totals occupy the right 20% of the top
-  row beside CPU history. Heap usage/history and a thread state matrix sit side by side in the middle,
-  with a thread details table underneath. Use ↑/↓ or j/k to scroll its live platform thread snapshots.
-  White text and gray borders
-  use the terminal's default background, preserving its transparency; the process
-  picker uses a light selection bar.
-- **History graphs:** real samples accumulate once per second, with the newest
-  sample on the right. Up to 180 samples are retained per selected JVM. Narrow
-  graphs show the most recent samples that fit. The CPU graph scales automatically;
-  its scale is labeled. Heap history shows MiB over time. Missing CPU readings leave gaps.
-- **Thread matrix:** one grayscale square per sampled platform thread, grouped by
-  state. The legend maps each shade to Runnable, Blocked, Waiting, or Timed waiting.
-  Counts and the legend sit on the left, with a compact six-row grid on the right.
-  Enlarge the terminal if a +N more notice appears.
+- **Layout** — CPU history and garbage collection totals appear at the top.
+  Heap memory and platform thread counts sit above the thread table.
+  Use ↑ / ↓ or j / k to select a thread, then press Enter to inspect it.
+- **History graphs** — CPU and heap charts show the latest 60 samples,
+  with the newest sample on the right. Their scales adjust automatically.
+- **Platform threads** — Compare runnable, waiting, timed waiting and blocked
+  counts. On a small terminal, the counts replace the horizontal bars.
 - **CPU:** the application's share of all available processors. One fully busy
-  thread on eight processors is approximately 12.5%. The first sample shows
-  “Measuring…” because CPU usage requires two samples.
+  thread on eight processors is approximately 12.5%. CPU usage appears after the second sample.
 - **Heap memory:** used versus maximum Java heap, with a usage bar. Committed
   memory is the heap already allocated by the JVM. Non-heap is shown separately.
   The usage bar is always a share of the maximum heap; the history graph shows
@@ -155,6 +193,24 @@ This still uses local TCP sockets inside your computer. Maven may need internet
 to download dependencies and plugins when building; the packaged tool runs
 offline. After updating the source, run `mvn package` and restart `jvminspector`.
 
+## Source layout
+
+- [`cli/`](src/main/java/com/jvminspector/cli) owns the plain-text `list` and `monitor` commands.
+- [`terminal/`](src/main/java/com/jvminspector/terminal) owns the process picker, keyboard controls, and rendering. The eight views live in [`terminal/tabs/`](src/main/java/com/jvminspector/terminal/tabs).
+- [`monitoring/`](src/main/java/com/jvminspector/monitoring) contains the shared `MonitoringSession`, MXBean snapshots, process CPU calculation, and metric history. [`connection/`](src/main/java/com/jvminspector/connection) handles local Attach and JMX.
+- [`features/`](src/main/java/com/jvminspector/features) contains the functional code behind each tab.
+
+| Feature | Where to start |
+| --- | --- |
+| [Overview](src/main/java/com/jvminspector/features/overview) | `OverviewSummary` combines the core snapshot with CPU and platform thread-state counts. |
+| [Memory](src/main/java/com/jvminspector/features/memory) | `MemoryPools` reads JVM memory and buffer pool MXBeans. |
+| [Threads](src/main/java/com/jvminspector/features/threads) | `ThreadDiagnostics` calculates per-thread rates, checks deadlocks, and reads thread details. |
+| [GC](src/main/java/com/jvminspector/features/gc) | `GcEvents` captures individual collection notifications. Lifetime totals come from `MetricsCollector`. |
+| [Classes](src/main/java/com/jvminspector/features/classes) | `ClassDiagnostics` reads class loading and compiler statistics. `ClassIndex` builds the index and looks up class members. |
+| [JVM](src/main/java/com/jvminspector/features/jvm) | `JvmDetails` reads runtime, host, and HotSpot flags. `ObjectLayoutEstimate` calculates the example object's size. |
+| [Objects](src/main/java/com/jvminspector/features/objects) | `AllocationSummary` ranks sampled allocation types and calculates allocation rates. |
+| [Profiling](src/main/java/com/jvminspector/features/profiling) | `Profile` aggregates samples into hotspots and call trees. The [shared JFR stream](src/main/java/com/jvminspector/features/jfr) supplies events to Classes, Objects, and Profiling. |
+
 ## Verification
 
 ```sh
@@ -174,7 +230,7 @@ stub advertises an unassigned IP address, and refusing a conflicting RMI factory
 ```
 
 Requires Python 3 and Maven in addition to JDK 25+. This runs the tests and builds
-`target/releases/0.1.0/` containing a standalone JAR, ZIP, tar.gz, and
+`target/releases/0.2.0/` containing a standalone JAR, ZIP, tar.gz, and
 `SHA256SUMS.txt`. Upload those four files to the matching GitHub Release.
 The archives contain their own installer and need no source checkout.
 

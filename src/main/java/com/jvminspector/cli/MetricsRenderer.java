@@ -1,4 +1,4 @@
-package com.jvminspector.terminal;
+package com.jvminspector.cli;
 
 import com.jvminspector.monitoring.JVMMetrics;
 

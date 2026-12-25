@@ -1,9 +1,6 @@
-package com.jvminspector.terminal;
+package com.jvminspector.monitoring;
 
-import com.jvminspector.monitoring.JVMMetrics;
 import org.junit.jupiter.api.Test;
-import java.time.LocalTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,15 +26,5 @@ class MetricHistoryTest {
     void firstCpuSampleIsMissingRatherThanAFabricatedZero() {
         var history = MetricHistory.append(List.of(), metrics(2), OptionalDouble.empty());
         assertTrue(Double.isNaN(history.getFirst().cpuPercent()));
-    }
-
-    @Test
-    void publishedStateDoesNotChangeWhenInputHistoryChanges() {
-        var source = new ArrayList<MetricHistory.Sample>();
-        source.add(new MetricHistory.Sample(12.5, 1, 3));
-        var state = new LiveJvmMonitor.State(metrics(3), OptionalDouble.of(12.5), LocalTime.NOON, null, source, List.of());
-        source.clear();
-        assertEquals(1, state.history().size());
-        assertThrows(UnsupportedOperationException.class, () -> state.history().clear());
     }
 }

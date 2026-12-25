@@ -1,5 +1,7 @@
 package com.jvminspector.terminal;
 
+import com.jvminspector.monitoring.MetricHistory;
+
 import com.jvminspector.monitoring.JVMMetrics;
 import com.sun.tools.attach.VirtualMachineDescriptor;
 import org.jline.utils.AttributedString;
@@ -282,7 +284,7 @@ public final class DashboardView {
         return result;
     }
 
-    private List<AttributedString> panel(String title, List<AttributedString> content, int width, int height) {
+    static List<AttributedString> panel(String title, List<AttributedString> content, int width, int height) {
         var result = new ArrayList<AttributedString>();
         String label = " " + title + " ";
         int inside = Math.max(0, width - 2);
@@ -347,7 +349,7 @@ public final class DashboardView {
     private static String compactMemory(long bytes) { return bytes < 0 ? "N/A" : format("%.0fM", bytes / 1048576.0); }
     private static String number(long value) { return value < 0 ? "N/A" : Long.toString(value); }
     private static String format(String template, Object... args) { return String.format(Locale.ROOT, template, args); }
-    private static String uptime(long millis) {
+    public static String uptime(long millis) {
         long seconds = millis / 1000;
         return seconds >= 3600 ? format("%dh %02dm %02ds", seconds / 3600, seconds / 60 % 60, seconds % 60)
                 : format("%dm %02ds", seconds / 60, seconds % 60);
